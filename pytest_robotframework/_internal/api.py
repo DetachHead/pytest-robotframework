@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import inspect
+import sys
 from collections import defaultdict
 from contextlib import AbstractContextManager, contextmanager, nullcontext
-from functools import wraps
+from functools import partial, update_wrapper, wraps
 from pathlib import Path
 from traceback import format_stack
 from types import TracebackType
@@ -176,6 +177,18 @@ def _get_status_reporter_failures(exception: BaseException) -> list[HandlerExecu
 _keyword_original_function_attr = "__pytest_robot_keyword_original_function__"
 
 
+def _parameter_annotations(get_signature: Callable[[], inspect.Signature]) -> dict[str, object]:
+    try:
+        signature = get_signature()
+    except (TypeError, ValueError):  # some built-in types have no inspectable signature
+        return {}
+    return {
+        name: annotation
+        for name, parameter in signature.parameters.items()
+        if (annotation := cast(object, parameter.annotation)) is not inspect.Parameter.empty
+    }
+
+
 class _KeywordDecorator:
     def __init__(
         self,
@@ -229,7 +242,6 @@ class _KeywordDecorator:
         # decorator for completeness
         deco.keyword(name=keyword_name, tags=self._tags)(fn)
 
-        @wraps(fn)
         def inner(*args: P.args, **kwargs: P.kwargs) -> T:
             def truncate(arg: object) -> str:
                 """
@@ -299,6 +311,17 @@ class _KeywordDecorator:
                 else nullcontext()
             )
             return self.inner(fn, context_manager, *args, **kwargs)
+
+        _ = update_wrapper(inner, fn)
+        if isinstance(fn, type):
+            # Robot reads the signature via __wrapped__, but gets type hints from the wrapper.
+            # Class annotations describe attributes, so use the constructor parameters here.
+            if sys.version_info >= (3, 14):
+                inner.__annotate__ = lambda fmt: _parameter_annotations(  # pyright:ignore[reportUnreachable]
+                    partial(inspect.signature, fn, annotation_format=fmt)
+                )
+            else:
+                inner.__annotations__ = _parameter_annotations(partial(inspect.signature, fn))
 
         setattr(inner, _keyword_original_function_attr, fn)
         return inner

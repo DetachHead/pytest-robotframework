@@ -342,6 +342,16 @@ def test_keyword_decorator_args(pr: PytestRobotTester):
     )
 
 
+def test_keyword_decorator_class_with_annotated_attribute(pr: PytestRobotTester):
+    result = pr.run_pytest()
+    pr.assert_log_file_exists()
+    xml = output_xml()
+    assert not xml.xpath("./errors/msg[@level='ERROR']/text()")
+    result.assert_outcomes(passed=1)
+    assert result.ret == ExitCode.OK
+    assert xml.xpath("//kw[@name='Foo']")
+
+
 def test_keyword_decorator_custom_name_and_tags(pr: PytestRobotTester):
     pr.run_and_assert_result(passed=1)
     pr.assert_log_file_exists()
