@@ -100,3 +100,17 @@ if TYPE_CHECKING:
     # TODO: can we figure out a way to get this to work? we dont want to preserve the original type
     # because it's wrapped with a different unrelated type
     baz: Baz = Baz()  # ty: ignore[invalid-type-form] # pyright: ignore[reportGeneralTypeIssues]
+
+    # keyword on generator function:
+    @keyword  # pyright:ignore[reportDeprecated] # ty: ignore[deprecated] # pyrefly: ignore[deprecated]
+    def gen_no_args() -> Generator[str, None, None]:
+        yield "asdf"
+
+    _ = assert_type(gen_no_args, Never)
+
+    # pyright doesn't report an error here due to https://github.com/microsoft/pyright/issues/11292
+    @keyword()  # ty: ignore[deprecated] # pyrefly: ignore[deprecated]
+    def gen_with_call() -> Generator[str, None, None]:
+        yield "asdf"
+
+    _ = assert_type(gen_with_call, Never)

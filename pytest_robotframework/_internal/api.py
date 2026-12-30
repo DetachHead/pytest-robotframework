@@ -224,6 +224,8 @@ class _KeywordDecorator:
     def call(self, fn: Callable[P, T]) -> Callable[P, T]:
         if isinstance(fn, _KeywordDecorator):
             return fn
+        if inspect.isgeneratorfunction(fn):
+            raise TypeError("cannot decorate a generator function with `@keyword`")
         keyword_name = self._name or cast(str, printable_name(fn.__name__, code_style=True))  # ty:ignore[unresolved-attribute]
         # this doesn't really do anything in python land but we call the original robot keyword
         # decorator for completeness
@@ -311,12 +313,20 @@ class _FunctionKeywordDecorator(_KeywordDecorator):
     `wrap_context_manager` argument to the `keyword` decorator
     """
 
+    @overload
+    # prevent functions that return Never from matching the context manager or generator overloads
+    def __call__(self, fn: Callable[P, Never]) -> Callable[P, Never]: ...
+
     @deprecated(
         "you must explicitly pass `wrap_context_manager` when using `keyword` with a"
         " context manager"
     )
     @overload
     def __call__(self, fn: Callable[P, AbstractContextManager[T]]) -> Never: ...
+
+    @deprecated("generator functions cannot be decorated with `keyword`")
+    @overload
+    def __call__(self, fn: Callable[P, Generator[object, Never, object]]) -> Never: ...
 
     # we use Fn instead of Callable[P, T] to ensure we don't lose the information of what type of
     # Callable it is (eg. if it's a `type`)
@@ -467,6 +477,11 @@ def keyword(fn: Callable[P, Never]) -> Callable[P, Never]: ...
 )
 @overload
 def keyword(fn: Callable[P, AbstractContextManager[T]]) -> Never: ...
+
+
+@deprecated("generator functions cannot be decorated with `keyword`")
+@overload
+def keyword(fn: Callable[P, Generator[object, Never, object]]) -> Never: ...
 
 
 @overload
