@@ -1,11 +1,6 @@
-name: check and publish
+name: check
 
 on: push
-
-permissions:
-  contents: "write"
-  packages: "write"
-  pull-requests: "read"
 
 jobs:
   test:
@@ -71,28 +66,3 @@ jobs:
 
       - run: ./pw uv run zensical build --strict
         if: always()
-  publish:
-    runs-on: "ubuntu-latest"
-    if: github.ref == 'refs/heads/master'
-    needs:
-      - static_checks
-      - test
-    permissions:
-      id-token: write
-      contents: write
-      packages: write
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-      - run: ./pw uv build
-      - run: ./pw uv publish
-      - name: get version number
-        id: current-version
-        run: echo ::set-output name=CURRENT_VERSION::$(./pw uv version --short)
-      - uses: marvinpinto/action-automatic-releases@v1.2.1
-        with:
-          # needs to be a PAT otherwise it won't trigger the action to deploy the docs
-          repo_token: ${{ secrets.GH_TOKEN }}
-          prerelease: false
-          files: dist/*
-          automatic_release_tag: ${{ steps.current-version.outputs.CURRENT_VERSION }}
