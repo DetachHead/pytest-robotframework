@@ -4,7 +4,7 @@ import inspect
 import sys
 from collections import defaultdict
 from contextlib import AbstractContextManager, contextmanager, nullcontext
-from functools import partial, update_wrapper, wraps
+from functools import partial, wraps
 from pathlib import Path
 from traceback import format_stack
 from types import TracebackType
@@ -180,7 +180,7 @@ _keyword_original_function_attr = "__pytest_robot_keyword_original_function__"
 def _parameter_annotations(get_signature: Callable[[], inspect.Signature]) -> dict[str, object]:
     try:
         signature = get_signature()
-    except (TypeError, ValueError):  # some built-in types have no inspectable signature
+    except ValueError:  # some built-in types have no inspectable signature
         return {}
     return {
         name: annotation
@@ -242,6 +242,7 @@ class _KeywordDecorator:
         # decorator for completeness
         deco.keyword(name=keyword_name, tags=self._tags)(fn)
 
+        @wraps(fn)
         def inner(*args: P.args, **kwargs: P.kwargs) -> T:
             def truncate(arg: object) -> str:
                 """
@@ -312,10 +313,10 @@ class _KeywordDecorator:
             )
             return self.inner(fn, context_manager, *args, **kwargs)
 
-        _ = update_wrapper(inner, fn)
         if isinstance(fn, type):
-            # Robot reads the signature via __wrapped__, but gets type hints from the wrapper.
-            # Class annotations describe attributes, so use the constructor parameters here.
+            # On a class, get_type_hints returns attribute annotations instead of constructor
+            # parameter annotations. Robot handles classes in PythonArgumentParser._get_types,
+            # but its is_class check sees a function even when the wrapper wraps a class.
             if sys.version_info >= (3, 14):
                 inner.__annotate__ = lambda fmt: _parameter_annotations(  # pyright:ignore[reportUnreachable]
                     partial(inspect.signature, fn, annotation_format=fmt)

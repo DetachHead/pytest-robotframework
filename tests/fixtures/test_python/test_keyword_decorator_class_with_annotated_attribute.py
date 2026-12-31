@@ -1,4 +1,6 @@
-# ruff: file-ignore[missing-required-import] - Postponed annotations mask #371 on Python 3.14+.
+# Postponed annotations mask this issue on Python 3.14+.
+# https://github.com/DetachHead/pytest-robotframework/issues/371
+# ruff: file-ignore[missing-required-import]
 
 from robot.libraries.BuiltIn import BuiltIn
 
